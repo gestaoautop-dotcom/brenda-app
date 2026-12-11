@@ -22,6 +22,7 @@ function loginScreen(msg){const o=overlay(`<div class="ring"><span>BF</span></di
   m.textContent=error?T('Não foi possível enviar agora. Tente de novo em alguns minutos.','No se pudo enviar ahora. Inténtalo en unos minutos.','Could not send now. Try again in a few minutes.'):T('Pronto! Abra o e-mail e toque no link para entrar.','¡Listo! Abre el correo y toca el enlace.','Done! Open the email and tap the link.')}}
 sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&!session){location.replace(location.origin+location.pathname)}if(ev==='SIGNED_OUT'){location.replace(location.origin+location.pathname)}});
 const ready=(async()=>{
+ if(!document.body)await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
  const r=await sb.auth.getSession();session=r.data.session;
  if(!session){loginScreen();await new Promise(()=>{})}
  const {data}=await sb.rpc('my_member');member=data&&data[0];
