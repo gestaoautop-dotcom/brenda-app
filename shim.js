@@ -2,7 +2,7 @@
 (function(){
 const SB_URL='https://yyxhglrwrqhklriqafkt.supabase.co',SB_KEY='sb_publishable_84lYAPSoW833lZeSmG3ATQ_RjDVif-C';
 window.SB_PUB=SB_URL+'/storage/v1/object/public/assets/';
-const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.SB=sb;
 const LG=(navigator.languages&&navigator.languages[0]||navigator.language||'pt').slice(0,2).toLowerCase();
 const T=(pt,es,en)=>LG==='pt'?pt:LG==='es'?es:en;
@@ -15,16 +15,62 @@ const st=document.createElement('style');st.textContent=`#sbGate{position:fixed;
 #sbGate input{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid #dbdbdb;border-radius:8px;font:inherit;background:transparent;color:inherit;margin-bottom:10px}
 #sbGate button{width:100%;min-height:44px;border:0;border-radius:8px;background:#0095f6;color:#fff;font:600 15px inherit;cursor:pointer}#sbGate button:disabled{opacity:.6}
 #sbGate .ring{width:72px;height:72px;border-radius:50%;margin:0 auto;padding:3px;background:conic-gradient(#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75)}#sbGate .ring span{display:block;width:100%;height:100%;border-radius:50%;background:var(--bg,#fff);border:3px solid var(--bg,#fff);box-sizing:border-box;font:600 22px/60px Georgia,serif;color:#b08d57}
-#sbGate small{display:block;margin-top:14px;color:#737373}`;document.head.appendChild(st);
-function loginScreen(msg){const o=overlay(`<div class="ring"><span>BF</span></div><h1>${T('Aprovação · Brenda Ferrari','Aprobación · Brenda Ferrari','Approval · Brenda Ferrari')}</h1><p>${msg||T('Digite seu e-mail para receber um link de acesso. Não precisa de senha.','Escribe tu correo para recibir un enlace de acceso. No necesitas contraseña.','Enter your email to get a sign-in link. No password needed.')}</p><form id="sbF"><input id="sbE" type="email" required autocomplete="email" inputmode="email" placeholder="${T('seu@email.com','tu@correo.com','you@email.com')}"><button id="sbB">${T('Receber link de acesso','Recibir enlace','Send sign-in link')}</button></form><small id="sbM" role="status"></small>`);
- o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();const b=o.querySelector('#sbB'),m=o.querySelector('#sbM'),em=o.querySelector('#sbE').value.trim();b.disabled=true;m.textContent='';
-  const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});b.disabled=false;
-  m.textContent=error?T('Não foi possível enviar agora. Tente de novo em alguns minutos.','No se pudo enviar ahora. Inténtalo en unos minutos.','Could not send now. Try again in a few minutes.'):T('Pronto! Abra o e-mail e toque no link para entrar.','¡Listo! Abre el correo y toca el enlace.','Done! Open the email and tap the link.')}}
-sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&!session){location.replace(location.origin+location.pathname)}if(ev==='SIGNED_OUT'){location.replace(location.origin+location.pathname)}});
+#sbGate small{display:block;margin-top:14px;color:#737373;min-height:1.4em}#sbGate .lnk{width:auto;min-height:40px;background:none;color:#0095f6;font-weight:600;font-size:14px;margin-top:10px;padding:0 8px}#sbGate .code{text-align:center;letter-spacing:.4em;font-size:22px}#sbGate .chk{display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:14px;color:#737373;margin:0 0 12px}#sbGate .chk input{width:auto;min-height:0;margin:0}`;document.head.appendChild(st);
+const RING='<div class="ring"><span>BF</span></div>';
+const TT={title:T('Aprovação · Brenda Ferrari','Aprobación · Brenda Ferrari','Approval · Brenda Ferrari'),email:T('seu@email.com','tu@correo.com','you@email.com'),pw:T('Senha','Contraseña','Password'),
+ enter:T('Entrar','Entrar','Sign in'),first:T('Primeiro acesso ou esqueci a senha','Primer acceso u olvidé mi contraseña','First access or forgot password'),back:T('Voltar','Volver','Back'),
+ sendCode:T('Receber código','Recibir código','Get code'),code:T('Código','Código','Code'),check:T('Confirmar código','Confirmar código','Confirm code'),resend:T('Reenviar código','Reenviar código','Resend code'),
+ newpw:T('Nova senha','Nueva contraseña','New password'),rep:T('Repetir senha','Repetir contraseña','Repeat password'),save:T('Salvar senha e entrar','Guardar y entrar','Save password and sign in'),show:T('Mostrar senhas','Mostrar contraseñas','Show passwords')};
+const busy=(o,on)=>{const b=o.querySelector('button[type=submit]');if(b)b.disabled=on};
+const say=(o,t,bad)=>{const m=o.querySelector('#sbM');m.textContent=t;m.style.color=bad?'#ed4956':''};
+const lastEmail=()=>{try{return localStorage.getItem('bfEmail')||''}catch(e){return''}};
+const keepEmail=e=>{try{localStorage.setItem('bfEmail',e)}catch(x){}};
+function screenLogin(){const o=overlay(`${RING}<h1>${TT.title}</h1><p>${T('Entre com seu e-mail e senha.','Entra con tu correo y contraseña.','Sign in with your email and password.')}</p>
+ <form id="sbF"><input id="sbE" type="email" required autocomplete="username" inputmode="email" placeholder="${TT.email}" value="${esc(lastEmail())}"><input id="sbP" type="password" required autocomplete="current-password" placeholder="${TT.pw}"><button type="submit">${TT.enter}</button></form>
+ <button type="button" class="lnk" id="sbFirst">${TT.first}</button><small id="sbM" role="status"></small>`);
+ o.querySelector('#sbFirst').onclick=()=>screenAskCode(o.querySelector('#sbE').value.trim());
+ o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');const em=o.querySelector('#sbE').value.trim();keepEmail(em);
+  const {error}=await sb.auth.signInWithPassword({email:em,password:o.querySelector('#sbP').value});
+  if(error){busy(o,false);say(o,/confirm/i.test(error.message)?T('Use “Primeiro acesso” para receber um código.','Usa “Primer acceso” para recibir un código.','Use “First access” to get a code.'):T('E-mail ou senha incorretos. Se ainda não criou senha, toque em “Primeiro acesso”.','Correo o contraseña incorrectos. Si aún no creaste una, toca “Primer acceso”.','Wrong email or password. If you have no password yet, tap “First access”.'),true);return}
+  location.reload()}}
+async function sendCode(em){const {data:ok}=await sb.rpc('email_allowed',{e:em});if(ok===false)return 'no';
+ const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});return error?(/rate|seconds|limit/i.test(error.message)?'rate':'err'):'ok'}
+function screenAskCode(pre){const o=overlay(`${RING}<h1>${T('Receber código','Recibir código','Get a code')}</h1><p>${T('Vamos enviar um código para o seu e-mail. Com ele você cria uma senha nova.','Te enviaremos un código por correo para crear una contraseña nueva.','We will email you a code to create a new password.')}</p>
+ <form id="sbF"><input id="sbE" type="email" required autocomplete="username" inputmode="email" placeholder="${TT.email}" value="${esc(pre||lastEmail())}"><button type="submit">${TT.sendCode}</button></form>
+ <button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
+ o.querySelector('#sbBack').onclick=screenLogin;
+ o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');const em=o.querySelector('#sbE').value.trim();keepEmail(em);const r=await sendCode(em);busy(o,false);
+  if(r==='ok')return screenCode(em);
+  say(o,r==='no'?T('Este e-mail não tem acesso ao app. Fale com a Caroline.','Este correo no tiene acceso. Habla con Caroline.','This email has no access. Contact Caroline.'):r==='rate'?T('Muitos pedidos seguidos. Espere 1 minuto e tente de novo.','Demasiados intentos. Espera 1 minuto.','Too many tries. Wait a minute.'):T('Não foi possível enviar agora. Tente de novo em alguns minutos.','No se pudo enviar ahora.','Could not send now. Try again later.'),true)}}
+function screenCode(em){const o=overlay(`${RING}<h1>${T('Digite o código','Escribe el código','Enter the code')}</h1><p>${T('Enviamos um código para','Enviamos un código a','We sent a code to')} <b>${esc(em)}</b>. ${T('Olhe também no spam.','Revisa también el spam.','Check spam too.')}</p>
+ <form id="sbF"><input id="sbC" class="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="${TT.code}"><button type="submit">${TT.check}</button></form>
+ <button type="button" class="lnk" id="sbRe">${TT.resend}</button> <button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
+ const c=o.querySelector('#sbC');c.focus();c.oninput=()=>{c.value=c.value.replace(/\D/g,'')};
+ o.querySelector('#sbBack').onclick=()=>screenAskCode(em);
+ o.querySelector('#sbRe').onclick=async()=>{say(o,'');const r=await sendCode(em);say(o,r==='ok'?T('Código reenviado.','Código reenviado.','Code sent again.'):T('Espere 1 minuto para pedir outro código.','Espera 1 minuto para pedir otro.','Wait a minute before asking again.'),r!=='ok')};
+ o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');
+  try{sessionStorage.setItem('bfNeedPw','1')}catch(x){}
+  const {data,error}=await sb.auth.verifyOtp({email:em,token:c.value,type:'email'});
+  if(error||!data.session){try{sessionStorage.removeItem('bfNeedPw')}catch(x){}busy(o,false);say(o,T('Código inválido ou vencido. Confira ou peça outro.','Código inválido o vencido.','Invalid or expired code.'),true);return}
+  session=data.session;screenNewPw()}}
+function screenNewPw(){return new Promise(done=>{const o=overlay(`${RING}<h1>${T('Crie sua senha','Crea tu contraseña','Create your password')}</h1><p>${T('Use pelo menos 8 caracteres.','Usa al menos 8 caracteres.','Use at least 8 characters.')}</p>
+ <form id="sbF"><input id="sbP1" type="password" required minlength="8" autocomplete="new-password" placeholder="${TT.newpw}"><input id="sbP2" type="password" required minlength="8" autocomplete="new-password" placeholder="${TT.rep}">
+ <label class="chk"><input type="checkbox" id="sbShow"> ${TT.show}</label><button type="submit">${TT.save}</button></form><small id="sbM" role="status"></small>`);
+ const p1=o.querySelector('#sbP1'),p2=o.querySelector('#sbP2');p1.focus();
+ o.querySelector('#sbShow').onchange=e=>{p1.type=p2.type=e.target.checked?'text':'password'};
+ o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();say(o,'');
+  if(p1.value.length<8)return say(o,T('A senha precisa ter pelo menos 8 caracteres.','Mínimo 8 caracteres.','At least 8 characters.'),true);
+  if(p1.value!==p2.value)return say(o,T('As duas senhas não são iguais.','Las contraseñas no coinciden.','Passwords do not match.'),true);
+  busy(o,true);const {error}=await sb.auth.updateUser({password:p1.value});
+  if(error){busy(o,false);say(o,/same|different/i.test(error.message)?T('Escolha uma senha diferente da anterior.','Elige una contraseña diferente.','Choose a different password.'):/weak|short|length/i.test(error.message)?T('Senha fraca. Use letras e números.','Contraseña débil.','Weak password.'):T('Não foi possível salvar. Tente de novo.','No se pudo guardar.','Could not save.'),true);return}
+  try{sessionStorage.removeItem('bfNeedPw')}catch(x){}location.reload()}})}
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.replace(location.origin+location.pathname)});
 const ready=(async()=>{
  if(!document.body)await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
  const r=await sb.auth.getSession();session=r.data.session;
- if(!session){loginScreen();await new Promise(()=>{})}
+ if(!session){screenLogin();await new Promise(()=>{})}
+ let need=false;try{need=sessionStorage.getItem('bfNeedPw')==='1'}catch(x){}
+ if(need){screenNewPw();await new Promise(()=>{})}
  const {data}=await sb.rpc('my_member');member=data&&data[0];
  if(!member){overlay(`<div class="ring"><span>BF</span></div><h1>${T('Acesso ainda não liberado','Acceso aún no habilitado','Access not enabled yet')}</h1><p>${T('Este e-mail não está na lista do app','Este correo no está en la lista','This email is not on the list')}: <b>${esc(session.user.email)}</b></p><button id="sbOut">${T('Entrar com outro e-mail','Usar otro correo','Use another email')}</button>`).querySelector('#sbOut').onclick=()=>sb.auth.signOut();await new Promise(()=>{})}
  if(member.role==='owner'){try{const {count}=await sb.from('docs').select('id',{count:'exact',head:true}).eq('col','posts');
