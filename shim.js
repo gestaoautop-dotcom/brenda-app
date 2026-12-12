@@ -2,6 +2,7 @@
 (function(){
 const SB_URL='https://yyxhglrwrqhklriqafkt.supabase.co',SB_KEY='sb_publishable_84lYAPSoW833lZeSmG3ATQ_RjDVif-C';
 window.SB_PUB=SB_URL+'/storage/v1/object/public/assets/';
+if(/access_token=|type=(magiclink|signup|recovery)/.test(location.hash)){try{sessionStorage.setItem('bfNeedPw','1')}catch(e){}}
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.SB=sb;
 const LG=(navigator.languages&&navigator.languages[0]||navigator.language||'pt').slice(0,2).toLowerCase();
@@ -42,7 +43,7 @@ function screenAskCode(pre){const o=overlay(`${RING}<h1>${T('Receber código','R
  o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');const em=o.querySelector('#sbE').value.trim();keepEmail(em);const r=await sendCode(em);busy(o,false);
   if(r==='ok')return screenCode(em);
   say(o,r==='no'?T('Este e-mail não tem acesso ao app. Fale com a Caroline.','Este correo no tiene acceso. Habla con Caroline.','This email has no access. Contact Caroline.'):r==='rate'?T('Muitos pedidos seguidos. Espere 1 minuto e tente de novo.','Demasiados intentos. Espera 1 minuto.','Too many tries. Wait a minute.'):T('Não foi possível enviar agora. Tente de novo em alguns minutos.','No se pudo enviar ahora.','Could not send now. Try again later.'),true)}}
-function screenCode(em){const o=overlay(`${RING}<h1>${T('Digite o código','Escribe el código','Enter the code')}</h1><p>${T('Enviamos um código para','Enviamos un código a','We sent a code to')} <b>${esc(em)}</b>. ${T('Olhe também no spam.','Revisa también el spam.','Check spam too.')}</p>
+function screenCode(em){const o=overlay(`${RING}<h1>${T('Digite o código','Escribe el código','Enter the code')}</h1><p>${T('Enviamos um código para','Enviamos un código a','We sent a code to')} <b>${esc(em)}</b>. ${T('Digite o código ou toque no link do e-mail. Olhe também no spam.','Escribe el código o toca el enlace del correo. Revisa el spam.','Type the code or tap the link in the email. Check spam too.')}</p>
  <form id="sbF"><input id="sbC" class="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="${TT.code}"><button type="submit">${TT.check}</button></form>
  <button type="button" class="lnk" id="sbRe">${TT.resend}</button> <button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
  const c=o.querySelector('#sbC');c.focus();c.oninput=()=>{c.value=c.value.replace(/\D/g,'')};
