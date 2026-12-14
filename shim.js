@@ -3,7 +3,7 @@
 const SB_URL='https://yyxhglrwrqhklriqafkt.supabase.co',SB_KEY='sb_publishable_84lYAPSoW833lZeSmG3ATQ_RjDVif-C';
 window.SB_PUB=SB_URL+'/storage/v1/object/public/assets/';
 if(/access_token=|type=(magiclink|signup|recovery)/.test(location.hash)){try{localStorage.setItem('bfNeedPw','1')}catch(e){}}
-const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
 window.SB=sb;
 const LG=(navigator.languages&&navigator.languages[0]||navigator.language||'pt').slice(0,2).toLowerCase();
 const T=(pt,es,en)=>LG==='pt'?pt:LG==='es'?es:en;
@@ -19,7 +19,7 @@ const st=document.createElement('style');st.textContent=`#sbGate{position:fixed;
 #sbGate small{display:block;margin-top:14px;color:#737373;min-height:1.4em}#sbGate .lnk{width:auto;min-height:40px;background:none;color:#0095f6;font-weight:600;font-size:14px;margin-top:10px;padding:0 8px}#sbGate .code{text-align:center;letter-spacing:.4em;font-size:22px}#sbGate .chk{display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:14px;color:#737373;margin:0 0 12px}#sbGate .chk input{width:auto;min-height:0;margin:0}`;document.head.appendChild(st);
 const RING='<div class="ring"><span>BF</span></div>';
 const TT={title:T('Aprovação · Brenda Ferrari','Aprobación · Brenda Ferrari','Approval · Brenda Ferrari'),email:T('seu@email.com','tu@correo.com','you@email.com'),pw:T('Senha','Contraseña','Password'),
- enter:T('Entrar','Entrar','Sign in'),first:T('Primeiro acesso ou esqueci a senha','Primer acceso u olvidé mi contraseña','First access or forgot password'),back:T('Voltar','Volver','Back'),
+ enter:T('Entrar','Entrar','Sign in'),first:T('Primeiro acesso ou esqueci a senha','Primer acceso u olvidé mi contraseña','First access or forgot password'),sendLink:T('Receber link no e-mail','Recibir enlace por correo','Email me a link'),back:T('Voltar','Volver','Back'),
  sendCode:T('Receber código','Recibir código','Get code'),code:T('Código','Código','Code'),check:T('Confirmar código','Confirmar código','Confirm code'),resend:T('Reenviar código','Reenviar código','Resend code'),
  newpw:T('Nova senha','Nueva contraseña','New password'),rep:T('Repetir senha','Repetir contraseña','Repeat password'),save:T('Salvar senha e entrar','Guardar y entrar','Save password and sign in'),show:T('Mostrar senhas','Mostrar contraseñas','Show passwords')};
 const busy=(o,on)=>{const b=o.querySelector('button[type=submit]');if(b)b.disabled=on};
@@ -30,41 +30,29 @@ const PEND_MS=55*60*1000;
 const setPend=em=>{try{localStorage.setItem('bfPend',JSON.stringify({em,t:Date.now()}))}catch(x){}};
 const clearPend=()=>{try{localStorage.removeItem('bfPend')}catch(x){}};
 const getPend=()=>{try{const v=JSON.parse(localStorage.getItem('bfPend')||'null');if(v&&v.em&&Date.now()-v.t<PEND_MS)return v;localStorage.removeItem('bfPend')}catch(x){}return null};
-const HAVE=T('Já tenho um código','Ya tengo un código','I already have a code');
 function screenLogin(){const o=overlay(`${RING}<h1>${TT.title}</h1><p>${T('Entre com seu e-mail e senha.','Entra con tu correo y contraseña.','Sign in with your email and password.')}</p>
  <form id="sbF"><input id="sbE" type="email" required autocomplete="username" inputmode="email" placeholder="${TT.email}" value="${esc(lastEmail())}"><input id="sbP" type="password" required autocomplete="current-password" placeholder="${TT.pw}"><button type="submit">${TT.enter}</button></form>
- <button type="button" class="lnk" id="sbFirst">${TT.first}</button>${getPend()?`<button type="button" class="lnk" id="sbHave">${HAVE}</button>`:''}<small id="sbM" role="status"></small>`);
- const hv=o.querySelector('#sbHave');if(hv)hv.onclick=()=>screenCode(getPend().em);
+ <button type="button" class="lnk" id="sbFirst">${TT.first}</button><small id="sbM" role="status"></small>`);
  o.querySelector('#sbFirst').onclick=()=>screenAskCode(o.querySelector('#sbE').value.trim());
  o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');const em=o.querySelector('#sbE').value.trim();keepEmail(em);
   const {error}=await sb.auth.signInWithPassword({email:em,password:o.querySelector('#sbP').value});
   if(error){busy(o,false);say(o,/confirm/i.test(error.message)?T('Use “Primeiro acesso” para receber um código.','Usa “Primer acceso” para recibir un código.','Use “First access” to get a code.'):T('E-mail ou senha incorretos. Se ainda não criou senha, toque em “Primeiro acesso”.','Correo o contraseña incorrectos. Si aún no creaste una, toca “Primer acceso”.','Wrong email or password. If you have no password yet, tap “First access”.'),true);return}
   location.reload()}}
 async function sendCode(em){const {data:ok}=await sb.rpc('email_allowed',{e:em});if(ok===false)return 'no';
- const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});return error?(/rate|seconds|limit/i.test(error.message)?'rate':'err'):'ok'}
-function screenAskCode(pre){const o=overlay(`${RING}<h1>${T('Receber código','Recibir código','Get a code')}</h1><p>${T('Vamos enviar um código para o seu e-mail. Com ele você cria uma senha nova.','Te enviaremos un código por correo para crear una contraseña nueva.','We will email you a code to create a new password.')}</p>
- <form id="sbF"><input id="sbE" type="email" required autocomplete="username" inputmode="email" placeholder="${TT.email}" value="${esc(pre||lastEmail())}"><button type="submit">${TT.sendCode}</button></form>
- <button type="button" class="lnk" id="sbHave">${HAVE}</button><button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
+ const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true,emailRedirectTo:location.hostname==='carolinew.net'?'https://carolinew.net/brenda/':location.origin+location.pathname.replace(/[^/]*$/,'')}});return error?(/rate|seconds|limit/i.test(error.message)?'rate':'err'):'ok'}
+function screenAskCode(pre){const o=overlay(`${RING}<h1>${TT.first}</h1><p>${T('Digite seu e-mail. Vamos mandar um link para você criar sua senha.','Escribe tu correo. Te enviaremos un enlace para crear tu contraseña.','Type your email. We will send you a link to create your password.')}</p>
+ <form id="sbF"><input id="sbE" type="email" required autocomplete="username" inputmode="email" placeholder="${TT.email}" value="${esc(pre||lastEmail())}"><button type="submit">${TT.sendLink}</button></form>
+ <button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
  o.querySelector('#sbBack').onclick=screenLogin;
- o.querySelector('#sbHave').onclick=()=>{const em=o.querySelector('#sbE').value.trim();if(!em||!/@/.test(em))return say(o,T('Digite seu e-mail primeiro.','Escribe tu correo primero.','Type your email first.'),true);keepEmail(em);screenCode(em)};
  o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');const em=o.querySelector('#sbE').value.trim();keepEmail(em);const r=await sendCode(em);busy(o,false);
-  if(r==='ok'){setPend(em);return screenCode(em,true)}
+  if(r==='ok'){setPend(em);return screenSent(em)}
   say(o,r==='no'?T('Este e-mail não tem acesso ao app. Fale com a Caroline.','Este correo no tiene acceso. Habla con Caroline.','This email has no access. Contact Caroline.'):r==='rate'?T('Muitos pedidos seguidos. Espere 1 minuto e tente de novo.','Demasiados intentos. Espera 1 minuto.','Too many tries. Wait a minute.'):T('Não foi possível enviar agora. Tente de novo em alguns minutos.','No se pudo enviar ahora.','Could not send now. Try again later.'),true)}}
-function screenCode(em,fresh){const o=overlay(`${RING}<h1>${T('Digite o código','Escribe el código','Enter the code')}</h1><p>${T('Enviamos um código para','Enviamos un código a','We sent a code to')} <b>${esc(em)}</b>. ${T('Digite o código ou toque no link do e-mail. Olhe também no spam.','Escribe el código o toca el enlace del correo. Revisa el spam.','Type the code or tap the link in the email. Check spam too.')}</p>
- <p style="background:#fff8e1;color:#7a5a00;border-radius:8px;padding:10px 12px;font-size:13px">${T('Pode sair para abrir o e-mail. Ao voltar, o app abre nesta tela. Não peça outro código: o código novo cancela o anterior.','Puedes salir para abrir el correo. Al volver, la app abre en esta pantalla. No pidas otro código: el nuevo anula el anterior.','You can leave to open your email. When you come back, the app opens on this screen. Do not ask for another code: a new one cancels the previous one.')}</p>
- <form id="sbF"><input id="sbC" class="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="${TT.code}"><button type="button" class="lnk" id="sbPaste" style="margin:0 0 10px">${T('Colar código','Pegar código','Paste code')}</button><button type="submit">${TT.check}</button></form>
- <button type="button" class="lnk" id="sbRe">${TT.resend}</button> <button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
- const c=o.querySelector('#sbC'),f=o.querySelector('#sbF');if(fresh)c.focus();
- const fill=t=>{const m=String(t||'').match(/\d{6,8}/);c.value=m?m[0]:String(t||'').replace(/\D/g,'').slice(0,8);if(/^\d{6}$/.test(c.value)||/^\d{8}$/.test(c.value))f.requestSubmit()};
- c.oninput=()=>fill(c.value);c.onpaste=e=>{e.preventDefault();fill((e.clipboardData||window.clipboardData).getData('text'))};
- const pb=o.querySelector('#sbPaste');if(!navigator.clipboard||!navigator.clipboard.readText)pb.remove();else pb.onclick=async()=>{try{fill(await navigator.clipboard.readText())}catch(x){c.focus();say(o,T('Toque e segure no campo e escolha Colar.','Mantén pulsado el campo y elige Pegar.','Long-press the field and choose Paste.'))}};
- o.querySelector('#sbBack').onclick=()=>{clearPend();screenAskCode(em)};
- o.querySelector('#sbRe').onclick=async()=>{if(!confirm(T('Enviar um código novo? O código anterior deixa de valer.','¿Enviar un código nuevo? El anterior deja de valer.','Send a new code? The previous one stops working.')))return;say(o,'');const r=await sendCode(em);if(r==='ok')setPend(em);say(o,r==='ok'?T('Código novo enviado. Use só o código do e-mail mais recente.','Código reenviado.','Code sent again.'):T('Espere 1 minuto para pedir outro código.','Espera 1 minuto para pedir otro.','Wait a minute before asking again.'),r!=='ok')};
- o.querySelector('#sbF').onsubmit=async e=>{e.preventDefault();busy(o,true);say(o,'');
-  try{localStorage.setItem('bfNeedPw','1')}catch(x){}
-  if(f.dataset.busy)return;f.dataset.busy='1';const res=await sb.auth.verifyOtp({email:em,token:c.value,type:'email'}).finally(()=>{delete f.dataset.busy});const data=res.data,error=res.error;
-  if(error||!data.session){try{localStorage.removeItem('bfNeedPw')}catch(x){}busy(o,false);say(o,T('Código inválido ou vencido. Confira ou peça outro.','Código inválido o vencido.','Invalid or expired code.'),true);return}
-  clearPend();session=data.session;screenNewPw()}}
+function screenSent(em){const o=overlay(`${RING}<h1>${T('Abra seu e-mail','Abre tu correo','Open your email')}</h1><p>${T('Enviamos um link para','Enviamos un enlace a','We sent a link to')} <b>${esc(em)}</b>.</p>
+ <p style="background:#f4efe8;color:#2e1e13;border-radius:8px;padding:12px;font-size:14px;text-align:left">${T('1. Abra o e-mail “Criar sua senha · Brenda Ferrari”.<br>2. Toque no botão <b>Criar minha senha</b>.<br>3. O app abre na tela de criar senha.','1. Abre el correo “Crear tu contraseña · Brenda Ferrari”.<br>2. Toca el botón <b>Crear mi contraseña</b>.<br>3. La app abre en la pantalla para crear contraseña.','1. Open the email “Create your password · Brenda Ferrari”.<br>2. Tap the <b>Create my password</b> button.<br>3. The app opens on the create-password screen.')}</p>
+ <p style="font-size:13px">${T('Não chegou? Olhe no spam ou em Promoções. O link vale por 1 hora.','¿No llegó? Revisa el spam. El enlace vale 1 hora.','Not there? Check spam. The link works for 1 hour.')}</p>
+ <button type="button" class="lnk" id="sbRe">${T('Enviar outro link','Enviar otro enlace','Send another link')}</button> <button type="button" class="lnk" id="sbBack">${TT.back}</button><small id="sbM" role="status"></small>`);
+ o.querySelector('#sbBack').onclick=()=>{clearPend();screenLogin()};
+ o.querySelector('#sbRe').onclick=async()=>{say(o,'');const r=await sendCode(em);if(r==='ok')setPend(em);say(o,r==='ok'?T('Link novo enviado. Use o e-mail mais recente.','Enlace nuevo enviado.','New link sent.'):T('Espere 1 minuto para pedir outro link.','Espera 1 minuto.','Wait a minute.'),r!=='ok')}}
 function screenNewPw(){return new Promise(done=>{const o=overlay(`${RING}<h1>${T('Crie sua senha','Crea tu contraseña','Create your password')}</h1><p>${T('Use pelo menos 8 caracteres.','Usa al menos 8 caracteres.','Use at least 8 characters.')}</p>
  <form id="sbF"><input id="sbP1" type="password" required minlength="8" autocomplete="new-password" placeholder="${TT.newpw}"><input id="sbP2" type="password" required minlength="8" autocomplete="new-password" placeholder="${TT.rep}">
  <label class="chk"><input type="checkbox" id="sbShow"> ${TT.show}</label><button type="submit">${TT.save}</button></form><small id="sbM" role="status"></small>`);
@@ -80,8 +68,10 @@ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.replace(location.or
 const ready=(async()=>{
  if(!document.body)await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
  const r=await sb.auth.getSession();session=r.data.session;
- if(!session){const pd=getPend();if(pd)screenCode(pd.em);else screenLogin();await new Promise(()=>{})}
+ if(!session&&/error_code=|error=/.test(location.hash)){history.replaceState(null,'',location.pathname);const o=screenAskCode(lastEmail());say(document.getElementById('sbGate'),T('Este link venceu ou já foi usado. Peça um link novo abaixo.','Este enlace venció o ya se usó. Pide uno nuevo.','This link expired or was already used. Ask for a new one.'),true);await new Promise(()=>{})}
+ if(!session){const pd=getPend();if(pd)screenSent(pd.em);else screenLogin();await new Promise(()=>{})}
  clearPend();
+ if(/access_token=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
  let need=false;try{need=localStorage.getItem('bfNeedPw')==='1'}catch(x){}
  if(need){screenNewPw();await new Promise(()=>{})}
  const {data}=await sb.rpc('my_member');member=data&&data[0];
